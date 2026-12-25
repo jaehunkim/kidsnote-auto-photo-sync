@@ -45,7 +45,7 @@ Scrolling through dozens of daycare photos on KidsNote every evening just to sav
 
 ---
 
-## Getting Started (Linux / Windows WSL2)
+## Getting Started (Linux / macOS Mac mini / Windows WSL2)
 
 ### 1. Clone & install
 ```bash
@@ -54,8 +54,9 @@ cd kidsnote-auto-photo-sync
 chmod +x scripts/setup_linux.sh
 bash scripts/setup_linux.sh
 ```
-> On Ubuntu/Debian, install these base packages first if missing:  
-> `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
+> - **Ubuntu / Debian**: Install base packages first if missing:  
+>   `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
+> - **macOS (Mac mini, etc.)**: Works out of the box with Python 3.11+ (`brew install python`).
 
 ### 2. Add 5–10 photos of your child
 - Put **5–10 clear photos** of your child (front, slight side angle, smiling, different lighting) into `ref_faces/`.
@@ -107,8 +108,8 @@ MAX_PAGES=20 .venv/bin/python main.py --full-scan --since 2026-12-01
 
 ## Let It Run Automatically Every Evening
 
-### Linux server (`crontab`)
-Run every evening at 8 PM:
+### Linux server / macOS Mac mini (`crontab`)
+Run every evening at 8 PM (on macOS, use `/Users/<user>/...` and grant Full Disk Access to `cron` if prompted):
 ```cron
 0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
 ```

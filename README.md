@@ -45,7 +45,7 @@
 
 ---
 
-## 시작하기 (Linux / Windows WSL2)
+## 시작하기 (Linux / macOS 맥미니 / Windows WSL2)
 
 ### 1. 내려받기 및 설치
 ```bash
@@ -54,8 +54,9 @@ cd kidsnote-auto-photo-sync
 chmod +x scripts/setup_linux.sh
 bash scripts/setup_linux.sh
 ```
-> Ubuntu/Debian에서 가상환경이나 기본 라이브러리가 없다면 먼저 설치해 주세요:  
-> `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
+> - **Ubuntu / Debian**: 가상환경이나 기본 라이브러리가 없다면 먼저 설치해 주세요:  
+>   `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
+> - **macOS (맥미니 등)**: Python 3.11+ (`brew install python`)만 있으면 위 스크립트가 그대로 동작합니다.
 
 ### 2. 우리 아이 사진 5~10장 넣기
 - `ref_faces/` 폴더에 아이 얼굴이 잘 나온 사진 **5~10장**을 넣어주세요. 정면, 살짝 옆모습, 웃는 표정 등 다양하게 섞어두면 훨씬 잘 알아봅니다.
@@ -107,8 +108,8 @@ MAX_PAGES=20 .venv/bin/python main.py --full-scan --since 2026-12-01
 
 ## 매일 밤 알아서 돌아가게 해두기
 
-### 리눅스 서버 (`crontab`)
-매일 저녁 8시에 실행하려면 `crontab -e`에 한 줄만 추가해 두세요:
+### 리눅스 서버 / macOS 맥미니 (`crontab`)
+매일 저녁 8시에 실행하려면 `crontab -e`에 한 줄만 추가해 두세요 (macOS는 `/Users/<user>/...` 경로 사용, 처음 실행 시 `cron`의 전체 디스크 접근 권한이 필요할 수 있습니다):
 ```cron
 0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
 ```

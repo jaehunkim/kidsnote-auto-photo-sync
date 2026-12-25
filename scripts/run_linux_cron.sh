@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
-# 리눅스 서버 cron용 실행 래퍼 (중복 실행 방지 flock + 로그 관리)
+# Linux / WSL2 / macOS(맥미니) 공용 주기적 실행 래퍼 (중복 실행 방지 + 로그 관리)
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="${PROJECT_DIR}/logs"
 LOG_FILE="${LOG_DIR}/sync.log"
 LOCK_FILE="${PROJECT_DIR}/data/sync.lock"
+LOCK_DIR="${PROJECT_DIR}/data/sync.lock.d"
 mkdir -p "${LOG_DIR}" "${PROJECT_DIR}/data"
 
-# 이전 작업이 아직 실행 중이면 중복 실행 방지
-exec 9>"${LOCK_FILE}"
-if ! flock -n 9; then
-  echo "[$(date '+%Y-%m-%d %H:%M:%S')] 이미 실행 중인 프로세스가 있어 건너뜁니다." >> "${LOG_FILE}"
-  exit 0
+# 중복 실행 방지 (Linux는 flock, macOS는 원자적 mkdir 락 사용)
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"${LOCK_FILE}"
+  if ! flock -n 9; then
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] 이미 실행 중인 프로세스가 있어 건너뜁니다." >> "${LOG_FILE}"
+    exit 0
+  fi
+else
+  if ! mkdir "${LOCK_DIR}" 2>/dev/null; then
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] 이미 실행 중인 프로세스가 있어 건너뜁니다." >> "${LOG_FILE}"
+    exit 0
+  fi
+  trap 'rmdir "${LOCK_DIR}" 2>/dev/null || true' EXIT
 fi
 
 {
