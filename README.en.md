@@ -1,12 +1,22 @@
-# KidsNote Auto Photo Sync
+<p align="center">
+  <img src="assets/logo.png" alt="KidsNote Auto Photo Sync Logo" width="180" />
+</p>
 
-[한국어](README.md) | **English**
+<h1 align="center">KidsNote Auto Photo Sync</h1>
 
-Automatically fetches new photos from **KidsNote (키즈노트)** albums and daily reports, recognizes only your child's photos, and uploads them to a dedicated **Google Photos** album.
+<p align="center">
+  Automatically fetch photos from KidsNote albums & reports, recognize only your child, and upload to Google Photos
+</p>
+
+<p align="center">
+  <a href="README.md">한국어</a> | <strong>English</strong>
+</p>
+
+---
 
 - **Just 5–10 reference photos** of your child in `ref_faces/` are all you need to start.
 - **100% free local face recognition** powered by InsightFace (`buffalo_l` normalized centroid). **Gemini Vision 2nd-stage verification is completely optional.**
-- Includes **look-alike exclusion (`neg_faces/`)**, **SQLite deduplication**, **date backfill (`--since YYYY-MM-DD`)**, and scripts for **Linux `cron`**, **Windows WSL2 Task Scheduler**, and **Android Termux**.
+- Includes **look-alike exclusion** (`neg_faces/`), **SQLite deduplication**, **date backfill** (`--since YYYY-MM-DD`), and scripts for **Linux `cron`**, **Windows WSL2 Task Scheduler**, and **Android Termux**.
 
 ---
 
