@@ -45,9 +45,19 @@ Scrolling through dozens of daycare photos on KidsNote every evening just to sav
 
 ---
 
-## Getting Started (Linux / macOS Mac mini / Windows WSL2)
+## Getting Started (Windows / macOS Mac mini / Linux / WSL2)
 
 ### 1. Clone & install
+
+**Windows (Native — no WSL required)**  
+Install [Python 3.11 or 3.12](https://www.python.org/downloads/), then in PowerShell:
+```powershell
+git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
+cd kidsnote-auto-photo-sync
+powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
+```
+
+**Linux / macOS (Mac mini, etc.) / Windows WSL2**
 ```bash
 git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
 cd kidsnote-auto-photo-sync
@@ -112,6 +122,15 @@ MAX_PAGES=20 .venv/bin/python main.py --full-scan --since 2026-12-01
 Run every evening at 8 PM (on macOS, use `/Users/<user>/...` and grant Full Disk Access to `cron` if prompted):
 ```cron
 0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
+```
+
+### Windows Native (Task Scheduler — no WSL required)
+Run once in PowerShell — runs silently every evening at 8 PM with no popup console window:
+```powershell
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\path\to\kidsnote-auto-photo-sync\scripts\run_windows_task.ps1"'
+$trigger = New-ScheduledTaskTrigger -Daily -At 20:00
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName 'KidsNoteAutoSync' -Action $action -Trigger $trigger -Settings $settings -Force
 ```
 
 ### Windows WSL2 (Task Scheduler survives Windows reboots)

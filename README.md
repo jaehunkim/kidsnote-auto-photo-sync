@@ -45,9 +45,19 @@
 
 ---
 
-## 시작하기 (Linux / macOS 맥미니 / Windows WSL2)
+## 시작하기 (Windows / macOS 맥미니 / Linux / WSL2)
 
 ### 1. 내려받기 및 설치
+
+**Windows (네이티브 — WSL 없이 바로 실행)**  
+[Python 3.11 또는 3.12](https://www.python.org/downloads/) 설치 후 PowerShell에서:
+```powershell
+git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
+cd kidsnote-auto-photo-sync
+powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
+```
+
+**Linux / macOS (맥미니 등) / Windows WSL2**
 ```bash
 git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
 cd kidsnote-auto-photo-sync
@@ -114,7 +124,16 @@ MAX_PAGES=20 .venv/bin/python main.py --full-scan --since 2026-12-01
 0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
 ```
 
-### Windows WSL2 (컴퓨터를 재부팅해도 안 놓치려면 Windows 작업 스케줄러 추천)
+### Windows 네이티브 (WSL 없이 작업 스케줄러 등록)
+PowerShell에서 한 번 실행해 두면 매일 저녁 8시에 콘솔 창 없이 조용히 백그라운드로 실행됩니다:
+```powershell
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\경로\kidsnote-auto-photo-sync\scripts\run_windows_task.ps1"'
+$trigger = New-ScheduledTaskTrigger -Daily -At 20:00
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+Register-ScheduledTask -TaskName 'KidsNoteAutoSync' -Action $action -Trigger $trigger -Settings $settings -Force
+```
+
+### Windows WSL2 (재부팅해도 안 놓치려면 Windows 작업 스케줄러 추천)
 PowerShell에서 아래 명령어를 한 번 실행해 두면, WSL을 따로 켜두지 않아도 매일 저녁 8시에 알아서 깨어나 정리해 줍니다:
 ```powershell
 $action = New-ScheduledTaskAction -Execute 'wsl.exe' -Argument '-d Ubuntu-24.04 -- /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh'
