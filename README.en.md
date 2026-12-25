@@ -5,7 +5,7 @@
 <h1 align="center">KidsNote Auto Photo Sync</h1>
 
 <p align="center">
-  Automatically fetch photos from KidsNote albums & reports, recognize only your child, and upload to Google Photos
+  A small helper that picks out only your child's photos from KidsNote albums and saves them neatly to Google Photos
 </p>
 
 <p align="center">
@@ -14,100 +14,105 @@
 
 ---
 
-- **Just 5–10 reference photos** of your child in `ref_faces/` are all you need to start.
-- **100% free local face recognition** powered by InsightFace (`buffalo_l` normalized centroid). **Gemini Vision 2nd-stage verification is completely optional.**
-- Includes **look-alike exclusion** (`neg_faces/`), **SQLite deduplication**, **date backfill** (`--since YYYY-MM-DD`), and scripts for **Linux `cron`**, **Windows WSL2 Task Scheduler**, and **Android Termux**.
+Scrolling through dozens of daycare photos on KidsNote every evening just to save the ones with your own child gets tiring pretty quickly. I built this small tool so it happens quietly in the background.
+
+- Drop **5–10 clear photos** of your child into `ref_faces/` and you're ready to go.
+- Runs **100% locally for free** using `InsightFace` — no cloud GPU or paid service needed.
+- Want to catch tricky side profiles or hat photos too? You can optionally plug in a free **Gemini API key** to double-check only the borderline shots.
+- If a look-alike classmate sneaks in, just drop their photo into `neg_faces/` and the script will remember to skip them next time.
 
 > [!NOTE]
-> **Responsible Use & Minimal Traffic Design**
-> - This tool is strictly for **personal backup of your own account** and never performs aggressive, parallel, or bulk scraping against KidsNote servers.
-> - Every processed post and image is tracked in a local SQLite database (`state.db`), and **pagination stops immediately upon reaching an already-processed post**.
-> - At the recommended schedule (once daily), a typical run makes only **1–2 list requests plus sequential downloads of that day's new photos** — effectively identical to a parent opening the web album once a day.
+> **Built to be gentle on KidsNote's servers**
+> - Please use this only for backing up your own child's photos from your personal account.
+> - Every post we've already checked is saved in a local SQLite database (`state.db`), and the script stops as soon as it reaches yesterday's album.
+> - Running once a day makes just 1–2 list requests plus sequential downloads of that day's new photos — pretty much the same traffic as a parent opening the web album after work.
 
 ---
 
-## How It Works
+## How it works
 
-1. **Fetch from KidsNote** (`kidsnote_client.py`): Logs in via credentials (`POST /api/web/login/`) or browser session cookie (`KIDSNOTE_COOKIE`, for social logins) and iterates albums/reports using cursor pagination.
-2. **Stage 1 — Local Face Recognition** (`face_matcher.py`): Computes cosine similarity against the normalized centroid of your 5–10 reference photos in `ref_faces/`, while rejecting faces matching `neg_faces/`:
-   - `>= 0.65` (`FACE_THRESHOLD`): Immediately matched and queued for upload (0 API cost).
-   - `< 0.55` (`REVIEW_THRESHOLD`): Immediately discarded (0 API cost).
-   - `0.55 ~ 0.65` (borderline):
-     - **Default (without Gemini)**: Saved to `review/` for optional manual check.
-     - **Optional (with `GEMINI_API_KEY`)**: Only borderline photos are sent to `gemini-3.5-flash` (with automatic retry & `gemini-3.5-flash-lite` fallback) for final verification.
-3. **Upload to Google Photos** (`google_photos.py`): Uses the `photoslibrary.appendonly` scope to create/reuse an album and batch-upload matched photos (up to 50 per request), automatically retrying any transient failures on the next run.
+1. **Check for new KidsNote photos** (`kidsnote_client.py`)  
+   Signs in with your KidsNote credentials (or a browser cookie via `KIDSNOTE_COOKIE` for social login accounts) and looks for new album and daily report photos.
+2. **Spot your child** (`face_matcher.py`)  
+   Builds a normalized face profile from your 5–10 reference photos in `ref_faces/`.
+   - Score `>= 0.65`: Confirmed as your child and queued for Google Photos.
+   - Score `< 0.55`: Skipped right away.
+   - Score `0.55 ~ 0.65` (borderline): Saved to `review/` by default, or — if you added a `GEMINI_API_KEY` — double-checked by Gemini using hair, side profile, and context.
+3. **Save to Google Photos** (`google_photos.py`)  
+   Uploads matched photos in batches of up to 50 into your chosen Google Photos album. If a network hiccup happens, any pending photos are retried automatically on the next run.
 
 ---
 
-## Quick Start (Linux / WSL2)
+## Getting Started (Linux / Windows WSL2)
 
-### 1. Install
+### 1. Clone & install
 ```bash
 git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
 cd kidsnote-auto-photo-sync
 chmod +x scripts/setup_linux.sh
 bash scripts/setup_linux.sh
 ```
-> On Ubuntu/Debian, install system prerequisites first if missing:
+> On Ubuntu/Debian, install these base packages first if missing:  
 > `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
 
-### 2. Add 5–10 Reference Photos
-- Put **5–10 clear photos** of your child (front, side profile, smiling, varied lighting) into `ref_faces/`.
-- *(Optional)* Put photos of look-alike classmates into `neg_faces/` to automatically exclude them.
+### 2. Add 5–10 photos of your child
+- Put **5–10 clear photos** of your child (front, slight side angle, smiling, different lighting) into `ref_faces/`.
+- If a look-alike friend ever gets matched by mistake, place their photo in `neg_faces/` to exclude them automatically.
 
-### 3. Configure `.env`
+### 3. Fill in `.env`
 ```bash
 cp .env.example .env
 nano .env
 ```
-- **Required**: `KIDSNOTE_USERNAME` / `KIDSNOTE_PASSWORD` (or `KIDSNOTE_COOKIE` for Kakao/social login accounts).
-- **Optional**: Add `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) to enable 2nd-stage vision verification on borderline (`0.55~0.65`) photos. Leave blank to run 100% locally for free.
+- **Required**: `KIDSNOTE_USERNAME` and `KIDSNOTE_PASSWORD` (or `KIDSNOTE_COOKIE` if you sign in via Kakao/social login).
+- **Optional**: Add a free `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) if you'd like a second pair of eyes on borderline photos (`0.55~0.65`). Leave it blank to run purely locally for free.
 
-### 4. One-Time Google Photos OAuth Setup
+### 4. Connect Google Photos (one-time setup)
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **Photos Library API**.
-2. Configure **OAuth Consent Screen**: select *User data*, add scope `photoslibrary.appendonly`, and add your Gmail address under **Test users**.
-3. Create an **OAuth Client ID** of type **Desktop app**, download the JSON, and save it to `data/gphotos_credentials.json`.
-4. Run one-time authorization:
+2. On the **OAuth Consent Screen**, pick *User data*, add the `photoslibrary.appendonly` scope, and add your Gmail address under **Test users**.
+3. Create an **OAuth Client ID** (*Desktop app*), download the JSON file, and save it as `data/gphotos_credentials.json`.
+4. Run the one-time browser approval:
    ```bash
    .venv/bin/python main.py --auth-gphotos
    ```
-   *(On a remote Linux server, connect with `ssh -L 8080:localhost:8080 user@host` first; on WSL2, `localhost:8080` forwards automatically to your Windows browser.)*
+   *(On a remote Linux server, connect via `ssh -L 8080:localhost:8080 user@host` first. On Windows WSL2, `localhost:8080` opens directly in your Windows browser.)*
 
 ---
 
-## CLI Commands
+## Handy Commands
 
 ```bash
-# Verify KidsNote login and list children
+# Check KidsNote login and list children
 .venv/bin/python main.py --list-children
 
-# Test Stage-1 local face recognition scores
+# Preview local face-recognition score on a sample photo
 .venv/bin/python main.py --test-face /path/to/photo.jpg
 
-# (Optional) Test Stage-2 Gemini vision verification
+# (Optional) Preview Gemini's 2nd-stage check on a borderline photo
 .venv/bin/python main.py --test-gemini /path/to/borderline.jpg
 
-# Dry-run without saving or uploading
+# Test scan without saving or uploading anything
 .venv/bin/python main.py --dry-run
 
-# Run live sync
+# Run a real sync and upload to Google Photos
 .venv/bin/python main.py
 
-# Backfill older albums back to a specific date
+# Catch up on older albums back to a specific date
 MAX_PAGES=20 .venv/bin/python main.py --full-scan --since 2026-12-01
 ```
 
 ---
 
-## Scheduling
+## Let It Run Automatically Every Evening
 
-### Linux Server (`crontab`)
-Run daily at 20:00:
+### Linux server (`crontab`)
+Run every evening at 8 PM:
 ```cron
 0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
 ```
 
-### Windows WSL2 (Recommended: Windows Task Scheduler, survives reboots)
+### Windows WSL2 (Task Scheduler survives Windows reboots)
+Run once in PowerShell — Windows will quietly wake WSL every evening at 8 PM even after a reboot:
 ```powershell
 $action = New-ScheduledTaskAction -Execute 'wsl.exe' -Argument '-d Ubuntu-24.04 -- /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh'
 $trigger = New-ScheduledTaskTrigger -Daily -At 20:00
@@ -117,10 +122,10 @@ Register-ScheduledTask -TaskName 'KidsNoteAutoSync' -Action $action -Trigger $tr
 
 ---
 
-## Setup Guide for AI Agents
+## Handing This Repo to an AI Agent
 
-If you hand this repository to an AI coding agent to deploy on your behalf:
-- **3 required user inputs**: (1) 5–10 reference photos in `ref_faces/`, (2) KidsNote credentials or cookie in `.env`, (3) Google Desktop OAuth JSON at `data/gphotos_credentials.json` + one-time browser approval (`--auth-gphotos`).
-- **Optional input**: `GEMINI_API_KEY` (if omitted, runs purely on local InsightFace and places borderline photos in `REVIEW_DIR`).
-- **Verification flow**: `bash scripts/setup_linux.sh` → `--list-children` → `--dry-run` → `main.py` → register scheduler.
-- **Privacy**: `.env`, `ref_faces/`, `neg_faces/`, `review/`, `data/`, and `output/` are gitignored and must never be committed.
+If you'd rather have an AI coding agent set this up for you, here's all it needs:
+- **3 things from you**: (1) 5–10 reference photos in `ref_faces/`, (2) KidsNote login info in `.env`, and (3) your Google Desktop OAuth JSON at `data/gphotos_credentials.json` + one-time browser approval (`--auth-gphotos`).
+- **Optional**: `GEMINI_API_KEY` (everything works fine locally without it; borderline photos simply go to `review/`).
+- **Suggested order**: `bash scripts/setup_linux.sh` → `--list-children` → `--dry-run` → `main.py` → schedule setup.
+- **Privacy**: `.env`, `ref_faces/`, `neg_faces/`, `review/`, `data/`, and `output/` are all gitignored — never commit personal photos or credentials.
