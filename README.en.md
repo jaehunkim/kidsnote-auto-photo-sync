@@ -83,8 +83,8 @@ Open the `.env` file created during setup:
 
 ### 4. Connect Google Photos (one-time setup)
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable **Photos Library API**.
-2. On the **OAuth Consent Screen**, pick *User data*, add the `photoslibrary.appendonly` scope, and add your Gmail address under **Test users**.  
-   *(💡 **Avoid 7-day token expiry**: Tokens issued in "Testing" mode expire every 7 days. Fill in the Homepage & Privacy Policy URLs on the **Branding** page (e.g., this GitHub repo URL) and click **Publish App** under **Audience** — no Google verification review is needed for personal use, and your refresh token will stop expiring.)*
+2. On the **OAuth Consent Screen**, pick *User data*, add the `photoslibrary.appendonly` scope, and add your Gmail address under **Test users**.
+   - 💡 **Avoid 7-day token expiry**: Tokens issued in "Testing" mode expire every 7 days. Fill in the Homepage & Privacy Policy URLs on the **Branding** page (e.g., this GitHub repo URL) and click **Publish App** under **Audience** — no Google verification review is needed for personal use, and your refresh token will stop expiring.
 3. Create an **OAuth Client ID** (*Desktop app*), download the JSON file, and save it as `data/gphotos_credentials.json`.
 4. Run the one-time browser approval:
    ```powershell
