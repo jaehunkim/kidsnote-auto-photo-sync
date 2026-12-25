@@ -18,6 +18,12 @@
 - **100% free local face recognition** powered by InsightFace (`buffalo_l` normalized centroid). **Gemini Vision 2nd-stage verification is completely optional.**
 - Includes **look-alike exclusion** (`neg_faces/`), **SQLite deduplication**, **date backfill** (`--since YYYY-MM-DD`), and scripts for **Linux `cron`**, **Windows WSL2 Task Scheduler**, and **Android Termux**.
 
+> [!NOTE]
+> **Responsible Use & Minimal Traffic Design**
+> - This tool is strictly for **personal backup of your own account** and never performs aggressive, parallel, or bulk scraping against KidsNote servers.
+> - Every processed post and image is tracked in a local SQLite database (`state.db`), and **pagination stops immediately upon reaching an already-processed post**.
+> - At the recommended schedule (once daily), a typical run makes only **1–2 list requests plus sequential downloads of that day's new photos** — effectively identical to a parent opening the web album once a day.
+
 ---
 
 ## How It Works
