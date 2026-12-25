@@ -45,38 +45,39 @@ Scrolling through dozens of daycare photos on KidsNote every evening just to sav
 
 ---
 
-## Getting Started (Windows / macOS Mac mini / Linux / WSL2)
+## Getting Started (Default: Windows)
 
 ### 1. Clone & install
 
-**Windows (Native — no WSL required)**  
-Install [Python 3.11 or 3.12](https://www.python.org/downloads/), then in PowerShell:
+**Windows (Default)**  
+Install [Python 3.11 or 3.12](https://www.python.org/downloads/) (check `Add python.exe to PATH`), then run in PowerShell:
 ```powershell
 git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
 cd kidsnote-auto-photo-sync
 powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
 ```
 
-**Linux / macOS (Mac mini, etc.) / Windows WSL2**
+<details>
+<summary>macOS (Mac mini, etc.) / Linux server / WSL2 (optional)</summary>
+
 ```bash
 git clone https://github.com/jaehunkim/kidsnote-auto-photo-sync.git
 cd kidsnote-auto-photo-sync
 chmod +x scripts/setup_linux.sh
 bash scripts/setup_linux.sh
 ```
-> - **Ubuntu / Debian**: Install base packages first if missing:  
->   `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
-> - **macOS (Mac mini, etc.)**: Works out of the box with Python 3.11+ (`brew install python`).
+- **macOS (Mac mini, etc.)**: Works out of the box with Python 3.11+ (`brew install python`).
+- **Ubuntu / Debian / WSL2**: Install base packages first if missing:  
+  `sudo apt update && sudo apt install -y python3-venv python3-dev build-essential libgl1 libglib2.0-0`
+
+</details>
 
 ### 2. Add 5–10 photos of your child
-- Put **5–10 clear photos** of your child (front, slight side angle, smiling, different lighting) into `ref_faces/`.
-- If a look-alike friend ever gets matched by mistake, place their photo in `neg_faces/` to exclude them automatically.
+- Put **5–10 clear photos** of your child (front, slight side angle, smiling, different lighting) into `ref_faces`.
+- If a look-alike friend ever gets matched by mistake, place their photo in `neg_faces` to exclude them automatically.
 
 ### 3. Fill in `.env`
-```bash
-cp .env.example .env
-nano .env
-```
+Open the `.env` file created during setup:
 - **Required**: `KIDSNOTE_USERNAME` and `KIDSNOTE_PASSWORD` (or `KIDSNOTE_COOKIE` if you sign in via Kakao/social login).
 - **Optional**: Add a free `GEMINI_API_KEY` from [Google AI Studio](https://aistudio.google.com/apikey) if you'd like a second pair of eyes on borderline photos (`0.55~0.65`). Leave it blank to run purely locally for free.
 
@@ -85,47 +86,43 @@ nano .env
 2. On the **OAuth Consent Screen**, pick *User data*, add the `photoslibrary.appendonly` scope, and add your Gmail address under **Test users**.
 3. Create an **OAuth Client ID** (*Desktop app*), download the JSON file, and save it as `data/gphotos_credentials.json`.
 4. Run the one-time browser approval:
-   ```bash
-   .venv/bin/python main.py --auth-gphotos
+   ```powershell
+   .\.venv\Scripts\python.exe main.py --auth-gphotos
    ```
-   *(On a remote Linux server, connect via `ssh -L 8080:localhost:8080 user@host` first. On Windows WSL2, `localhost:8080` opens directly in your Windows browser.)*
+   *(On macOS / Linux, run `.venv/bin/python main.py --auth-gphotos`; on a remote server, connect via `ssh -L 8080:localhost:8080 user@host` first.)*
 
 ---
 
 ## Handy Commands
 
-```bash
+*(Examples below are for Windows. On macOS / Linux, replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`.)*
+
+```powershell
 # Check KidsNote login and list children
-.venv/bin/python main.py --list-children
+.\.venv\Scripts\python.exe main.py --list-children
 
 # Preview local face-recognition score on a sample photo
-.venv/bin/python main.py --test-face /path/to/photo.jpg
+.\.venv\Scripts\python.exe main.py --test-face C:\path\to\photo.jpg
 
 # (Optional) Preview Gemini's 2nd-stage check on a borderline photo
-.venv/bin/python main.py --test-gemini /path/to/borderline.jpg
+.\.venv\Scripts\python.exe main.py --test-gemini C:\path\to\borderline.jpg
 
 # Test scan without saving or uploading anything
-.venv/bin/python main.py --dry-run
+.\.venv\Scripts\python.exe main.py --dry-run
 
 # Run a real sync and upload to Google Photos
-.venv/bin/python main.py
+.\.venv\Scripts\python.exe main.py
 
 # Catch up on older albums back to a specific date
-MAX_PAGES=20 .venv/bin/python main.py --full-scan --since 2026-12-01
+$env:MAX_PAGES=20; .\.venv\Scripts\python.exe main.py --full-scan --since 2026-12-01
 ```
 
 ---
 
 ## Let It Run Automatically Every Evening
 
-### Linux server / macOS Mac mini (`crontab`)
-Run every evening at 8 PM (on macOS, use `/Users/<user>/...` and grant Full Disk Access to `cron` if prompted):
-```cron
-0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
-```
-
-### Windows Native (Task Scheduler — no WSL required)
-Run once in PowerShell — runs silently every evening at 8 PM with no popup console window:
+### Windows Task Scheduler (Default)
+Run once in PowerShell — runs silently every evening at 8 PM with no popup console window (and catches up automatically if your PC was asleep at 8 PM):
 ```powershell
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-WindowStyle Hidden -ExecutionPolicy Bypass -File "C:\path\to\kidsnote-auto-photo-sync\scripts\run_windows_task.ps1"'
 $trigger = New-ScheduledTaskTrigger -Daily -At 20:00
@@ -133,8 +130,16 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 Register-ScheduledTask -TaskName 'KidsNoteAutoSync' -Action $action -Trigger $trigger -Settings $settings -Force
 ```
 
-### Windows WSL2 (Task Scheduler survives Windows reboots)
-Run once in PowerShell — Windows will quietly wake WSL every evening at 8 PM even after a reboot:
+<details>
+<summary>macOS (Mac mini) / Linux server / WSL2 (optional)</summary>
+
+**macOS / Linux (`crontab`)**  
+Add one line via `crontab -e` (use `/Users/<user>/...` on macOS):
+```cron
+0 20 * * * /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh
+```
+
+**Windows WSL2 (optional, for developers already using WSL2)**
 ```powershell
 $action = New-ScheduledTaskAction -Execute 'wsl.exe' -Argument '-d Ubuntu-24.04 -- /home/<user>/kidsnote-auto-photo-sync/scripts/run_linux_cron.sh'
 $trigger = New-ScheduledTaskTrigger -Daily -At 20:00
@@ -142,14 +147,17 @@ $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatt
 Register-ScheduledTask -TaskName 'KidsNoteAutoSync' -Action $action -Trigger $trigger -Settings $settings -Force
 ```
 
+</details>
+
 ---
 
 ## Handing This Repo to an AI Agent
 
 If you'd rather have an AI coding agent set this up for you, here's all it needs:
+- **Default target**: Native Windows (`scripts\setup_windows.ps1` + Windows Task Scheduler). Use `scripts/setup_linux.sh` on macOS/Linux, and use WSL2 only if the user explicitly prefers WSL2.
 - **3 things from you**: (1) 5–10 reference photos in `ref_faces/`, (2) KidsNote login info in `.env`, and (3) your Google Desktop OAuth JSON at `data/gphotos_credentials.json` + one-time browser approval (`--auth-gphotos`).
 - **Optional**: `GEMINI_API_KEY` (everything works fine locally without it; borderline photos simply go to `review/`).
-- **Suggested order**: `bash scripts/setup_linux.sh` → `--list-children` → `--dry-run` → `main.py` → schedule setup.
+- **Suggested order**: `setup_windows.ps1` (or `setup_linux.sh`) → `--list-children` → `--dry-run` → `main.py` → schedule setup.
 - **Privacy**: `.env`, `ref_faces/`, `neg_faces/`, `review/`, `data/`, and `output/` are all gitignored — never commit personal photos or credentials.
 
 ---
