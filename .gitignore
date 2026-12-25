@@ -1,0 +1,33 @@
+# Secrets & Credentials
+.env
+.env.*
+!.env.example
+*.json
+*credentials*
+*token*
+
+# Personal Photos & Runtime Data
+ref_faces/
+neg_faces/
+cand_faces/
+review/
+output/
+data/
+logs/
+
+# Python / Virtualenv
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.npz
+*.db
+*.sqlite
+*.sqlite3
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
