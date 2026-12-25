@@ -6,6 +6,7 @@ import logging
 import re
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Iterator
 
 import requests
@@ -39,6 +40,7 @@ class PhotoItem:
     filename: str
     created_at: str
     title: str
+    media_type: str = "image"  # "image" | "video"
 
 
 class KidsNoteClient:
@@ -205,6 +207,7 @@ class KidsNoteClient:
         source: str = "album",
         max_pages: int = 5,
         page_size: int = 20,
+        include_videos: bool = True,
     ) -> Iterator[tuple[str, list[PhotoItem]]]:
         """앨범 또는 알림장 게시물 단위로 (post_id, PhotoItem 목록)을 최신순으로 반환합니다."""
         endpoint = "albums" if source == "album" else "reports"
@@ -233,8 +236,12 @@ class KidsNoteClient:
                     or ""
                 )
                 title = str(post.get("title") or post.get("content") or "").strip()
-                images = self._extract_images(source, post_id, created, title, post)
-                yield post_id, images
+                items = self._extract_images(source, post_id, created, title, post)
+                if include_videos:
+                    items.extend(
+                        self._extract_videos(source, post_id, created, title, post)
+                    )
+                yield post_id, items
 
             raw_next = data.get("next")
             if not raw_next:
@@ -287,10 +294,58 @@ class KidsNoteClient:
             )
         return items
 
+    @staticmethod
+    def _extract_videos(
+        source: str, post_id: str, created: str, title: str, post: dict
+    ) -> list[PhotoItem]:
+        raw_videos: list[dict] = []
+        single = post.get("attached_video")
+        if isinstance(single, dict):
+            raw_videos.append(single)
+        multi = post.get("attached_videos")
+        if isinstance(multi, list):
+            raw_videos.extend(v for v in multi if isinstance(v, dict))
+
+        items: list[PhotoItem] = []
+        for idx, vid in enumerate(raw_videos):
+            url = (
+                vid.get("high")
+                or vid.get("download_url")
+                or vid.get("low")
+                or vid.get("original")
+                or ""
+            )
+            if not url:
+                continue
+            vid_id = str(vid.get("id") or f"{post_id}_{idx}")
+            filename = str(vid.get("original_file_name") or f"video_{vid_id}.mp4")
+            items.append(
+                PhotoItem(
+                    source=source,
+                    post_id=post_id,
+                    image_id=f"video_{vid_id}",
+                    url=url,
+                    filename=filename,
+                    created_at=created,
+                    title=title[:40],
+                    media_type="video",
+                )
+            )
+        return items
+
     def download_image_bytes(self, url: str) -> bytes:
         resp = self.session.get(url, timeout=self.timeout)
         resp.raise_for_status()
         return resp.content
+
+    def download_to_file(self, url: str, dest_path: Path) -> None:
+        dest_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.session.get(url, stream=True, timeout=max(self.timeout, 120)) as resp:
+            resp.raise_for_status()
+            with dest_path.open("wb") as f:
+                for chunk in resp.iter_content(chunk_size=1024 * 256):
+                    if chunk:
+                        f.write(chunk)
 
 
 def parse_created_timestamp(created_str: str) -> float | None:

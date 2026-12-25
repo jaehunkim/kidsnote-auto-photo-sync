@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from config import Config, load_config
@@ -38,25 +39,40 @@ def _safe_filename(item: PhotoItem) -> str:
         date_part = m.group(1)
 
     ext = Path(item.filename).suffix.lower()
-    if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
-        ext = ".jpg"
+    if item.media_type == "video":
+        if ext not in {".mp4", ".mov", ".m4v", ".avi"}:
+            ext = ".mp4"
+    else:
+        if ext not in {".jpg", ".jpeg", ".png", ".webp"}:
+            ext = ".jpg"
 
     clean_post = re.sub(r"[^0-9A-Za-z_-]", "", item.post_id)
     clean_img = re.sub(r"[^0-9A-Za-z_-]", "", item.image_id)
     return f"{date_part}_{item.source}_{clean_post}_{clean_img}{ext}"
 
 
-def _save_photo(dest_dir: Path, item: PhotoItem, content: bytes) -> Path:
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    target = dest_dir / _safe_filename(item)
-    target.write_bytes(content)
-
-    ts = parse_created_timestamp(item.created_at)
+def _apply_created_mtime(target: Path, created_at: str) -> None:
+    ts = parse_created_timestamp(created_at)
     if ts is not None:
         try:
             os.utime(target, (ts, ts))
         except OSError:
             pass
+
+
+def _save_photo(dest_dir: Path, item: PhotoItem, content: bytes) -> Path:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    target = dest_dir / _safe_filename(item)
+    target.write_bytes(content)
+    _apply_created_mtime(target, item.created_at)
+    return target
+
+
+def _move_media_file(dest_dir: Path, item: PhotoItem, src_path: Path) -> Path:
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    target = dest_dir / _safe_filename(item)
+    shutil.move(str(src_path), str(target))
+    _apply_created_mtime(target, item.created_at)
     return target
 
 
@@ -274,6 +290,7 @@ def run_sync(
                 child_id=child.child_id,
                 source=source,
                 max_pages=cfg.max_pages,
+                include_videos=cfg.include_videos,
             ):
                 if since_date and photos:
                     post_date = (photos[0].created_at or "")[:10]
@@ -301,20 +318,51 @@ def run_sync(
                     if db.is_image_processed(item.image_id):
                         continue
 
+                    skip_face = (
+                        item.source == "report" and cfg.report_skip_face_match
+                    )
+                    img_bytes: bytes | None = None
+                    gemini_bytes: bytes | None = None
+                    tmp_dir_obj: tempfile.TemporaryDirectory | None = None
+                    tmp_video_path: Path | None = None
+
                     try:
-                        img_bytes = client.download_image_bytes(item.url)
-                        result = matcher.match_bytes(img_bytes)
+                        if item.media_type == "video":
+                            tmp_dir_obj = tempfile.TemporaryDirectory()
+                            tmp_video_path = Path(tmp_dir_obj.name) / _safe_filename(item)
+                            client.download_to_file(item.url, tmp_video_path)
+                            if skip_face:
+                                result = MatchResult(status="matched", best_score=1.0, face_count=0)
+                            else:
+                                result, gemini_bytes = matcher.match_video_file(tmp_video_path)
+                        else:
+                            img_bytes = client.download_image_bytes(item.url)
+                            if skip_face:
+                                result = MatchResult(status="matched", best_score=1.0, face_count=0)
+                            else:
+                                result = matcher.match_bytes(img_bytes)
+                                gemini_bytes = img_bytes
                     except Exception as exc:
                         logger.warning(
-                            "이미지 처리 실패 (image_id=%s): %s", item.image_id, exc
+                            "미디어 처리 실패 (id=%s, type=%s): %s",
+                            item.image_id,
+                            item.media_type,
+                            exc,
                         )
+                        if tmp_dir_obj is not None:
+                            tmp_dir_obj.cleanup()
                         counts["error"] += 1
                         all_ok = False
                         continue
 
-                    # 경계선(review) 사진은 Gemini Vision으로 2차 정밀 판별
-                    if result.status == "review" and verifier is not None:
-                        gres = verifier.verify(img_bytes)
+                    # 경계선(review) 사진/영상은 Gemini Vision으로 2차 정밀 판별
+                    if (
+                        not skip_face
+                        and result.status == "review"
+                        and verifier is not None
+                        and gemini_bytes is not None
+                    ):
+                        gres = verifier.verify(gemini_bytes)
                         if gres is not None:
                             if gres.is_match and gres.confidence in {"high", "medium"}:
                                 logger.info(
@@ -350,36 +398,50 @@ def run_sync(
 
                     counts[result.status] += 1
                     saved_str = ""
+                    tag = "알림장 직통" if skip_face else ("영상 매칭" if item.media_type == "video" else "매칭")
 
-                    if result.status == "matched":
-                        if not dry_run:
-                            saved_file = _save_photo(cfg.output_dir, item, img_bytes)
-                            saved_paths.append(saved_file)
-                            saved_str = str(saved_file)
-                        logger.info(
-                            "  ✓ [매칭] score=%.3f faces=%d -> %s",
-                            result.best_score,
-                            result.face_count,
-                            saved_str or "(dry-run)",
-                        )
-                    elif result.status == "review":
-                        if not dry_run:
-                            saved_file = _save_photo(cfg.review_dir, item, img_bytes)
-                            saved_str = str(saved_file)
-                        logger.info(
-                            "  ? [검토] score=%.3f faces=%d -> %s",
-                            result.best_score,
-                            result.face_count,
-                            saved_str or "(dry-run)",
-                        )
-                    else:
-                        logger.debug(
-                            "  - [%s] score=%.3f faces=%d (image_id=%s)",
-                            result.status,
-                            result.best_score,
-                            result.face_count,
-                            item.image_id,
-                        )
+                    try:
+                        if result.status == "matched":
+                            if not dry_run:
+                                if item.media_type == "video" and tmp_video_path is not None:
+                                    saved_file = _move_media_file(cfg.output_dir, item, tmp_video_path)
+                                else:
+                                    assert img_bytes is not None
+                                    saved_file = _save_photo(cfg.output_dir, item, img_bytes)
+                                saved_paths.append(saved_file)
+                                saved_str = str(saved_file)
+                            logger.info(
+                                "  ✓ [%s] score=%.3f faces=%d -> %s",
+                                tag,
+                                result.best_score,
+                                result.face_count,
+                                saved_str or "(dry-run)",
+                            )
+                        elif result.status == "review":
+                            if not dry_run:
+                                if item.media_type == "video" and tmp_video_path is not None:
+                                    saved_file = _move_media_file(cfg.review_dir, item, tmp_video_path)
+                                else:
+                                    assert img_bytes is not None
+                                    saved_file = _save_photo(cfg.review_dir, item, img_bytes)
+                                saved_str = str(saved_file)
+                            logger.info(
+                                "  ? [검토] score=%.3f faces=%d -> %s",
+                                result.best_score,
+                                result.face_count,
+                                saved_str or "(dry-run)",
+                            )
+                        else:
+                            logger.debug(
+                                "  - [%s] score=%.3f faces=%d (id=%s)",
+                                result.status,
+                                result.best_score,
+                                result.face_count,
+                                item.image_id,
+                            )
+                    finally:
+                        if tmp_dir_obj is not None:
+                            tmp_dir_obj.cleanup()
 
                     if not dry_run:
                         db.mark_image(

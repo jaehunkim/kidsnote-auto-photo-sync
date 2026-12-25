@@ -23,6 +23,8 @@ class Config:
     child_name: str
     child_id: str
     include_reports: bool
+    report_skip_face_match: bool
+    include_videos: bool
     max_pages: int
     face_model: str
     ref_faces_dir: Path
@@ -82,6 +84,10 @@ def load_config(env_path: str | Path | None = None) -> Config:
         child_name=os.getenv("KIDSNOTE_CHILD_NAME", "").strip(),
         child_id=os.getenv("KIDSNOTE_CHILD_ID", "").strip(),
         include_reports=_as_bool(os.getenv("INCLUDE_REPORTS"), default=True),
+        report_skip_face_match=_as_bool(
+            os.getenv("REPORT_SKIP_FACE_MATCH"), default=True
+        ),
+        include_videos=_as_bool(os.getenv("INCLUDE_VIDEOS"), default=True),
         max_pages=max(1, int(os.getenv("MAX_PAGES", "5"))),
         face_model=os.getenv("FACE_MODEL", "buffalo_l").strip() or "buffalo_l",
         ref_faces_dir=_resolve_path(os.getenv("REF_FACES_DIR", ""), "./ref_faces"),

@@ -176,9 +176,7 @@ class FaceMatcher:
         # 기준 사진 전체의 정규화 평균 중심 벡터(Centroid)와 코사인 유사도 계산
         return float(np.dot(self.ref_centroid, emb))
 
-    def match_bytes(self, image_bytes: bytes) -> MatchResult:
-        """이미지 바이트에서 얼굴을 검출하고 기준/제외 얼굴과 비교합니다."""
-        bgr = decode_image_bgr(image_bytes)
+    def _match_bgr(self, bgr: np.ndarray) -> MatchResult:
         faces = self.app.get(bgr)
         if not faces:
             return MatchResult(status="no_face", best_score=0.0, face_count=0)
@@ -215,3 +213,56 @@ class FaceMatcher:
             best_score=round(best_score, 4),
             face_count=len(faces),
         )
+
+    def match_bytes(self, image_bytes: bytes) -> MatchResult:
+        """이미지 바이트에서 얼굴을 검출하고 기준/제외 얼굴과 비교합니다."""
+        bgr = decode_image_bgr(image_bytes)
+        return self._match_bgr(bgr)
+
+    def match_video_file(
+        self, video_path: Path, max_samples: int = 12
+    ) -> tuple[MatchResult, bytes | None]:
+        """동영상에서 균등 간격 프레임을 샘플링해 얼굴을 매칭합니다.
+
+        반환: (최고 점수 MatchResult, 최고 점수 프레임의 JPEG 바이트 또는 None)
+        """
+        import cv2
+
+        cap = cv2.VideoCapture(str(video_path))
+        if not cap.isOpened():
+            return MatchResult(status="no_face", best_score=0.0, face_count=0), None
+
+        try:
+            total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            if total_frames > 0:
+                step = max(1, total_frames // max_samples)
+                sample_indices = list(range(0, total_frames, step))[:max_samples]
+            else:
+                sample_indices = list(range(0, max_samples * 30, 30))
+
+            best_result = MatchResult(status="no_face", best_score=0.0, face_count=0)
+            best_frame_bgr: np.ndarray | None = None
+
+            for idx in sample_indices:
+                cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+                ok, frame = cap.read()
+                if not ok or frame is None:
+                    continue
+                res = self._match_bgr(frame)
+                if res.status == "matched":
+                    return res, None
+                if res.best_score > best_result.best_score or (
+                    best_result.status == "no_face" and res.status != "no_face"
+                ):
+                    best_result = res
+                    best_frame_bgr = frame
+
+            best_jpeg: bytes | None = None
+            if best_frame_bgr is not None and best_result.status == "review":
+                ok, buf = cv2.imencode(".jpg", best_frame_bgr)
+                if ok:
+                    best_jpeg = buf.tobytes()
+
+            return best_result, best_jpeg
+        finally:
+            cap.release()

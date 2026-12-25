@@ -124,7 +124,12 @@ class GooglePhotosUploader:
 
     def _upload_bytes(self, file_path: Path) -> str:
         mime_type, _ = mimetypes.guess_type(file_path.name)
-        mime_type = mime_type or "image/jpeg"
+        if not mime_type:
+            mime_type = (
+                "video/mp4"
+                if file_path.suffix.lower() in {".mp4", ".mov", ".m4v", ".avi"}
+                else "image/jpeg"
+            )
 
         headers = {
             **self._auth_headers(),
@@ -132,12 +137,16 @@ class GooglePhotosUploader:
             "X-Goog-Upload-Content-Type": mime_type,
             "X-Goog-Upload-Protocol": "raw",
         }
-        resp = requests.post(
-            UPLOADS_URL,
-            headers=headers,
-            data=file_path.read_bytes(),
-            timeout=self.timeout,
-        )
+        # 동영상 등 대용량 파일은 스트리밍 업로드 + 넉넉한 타임아웃 적용
+        is_video = mime_type.startswith("video/")
+        upload_timeout = max(self.timeout, 300) if is_video else self.timeout
+        with file_path.open("rb") as f:
+            resp = requests.post(
+                UPLOADS_URL,
+                headers=headers,
+                data=f,
+                timeout=upload_timeout,
+            )
         resp.raise_for_status()
         return resp.text.strip()
 

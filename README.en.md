@@ -31,10 +31,11 @@ Scrolling through dozens of daycare photos on KidsNote every evening just to sav
 
 ## How it works
 
-1. **Check for new KidsNote photos** (`kidsnote_client.py`)  
-   Signs in with your KidsNote credentials (or a browser cookie via `KIDSNOTE_COOKIE` for social login accounts) and looks for new album and daily report photos.
-2. **Spot your child** (`face_matcher.py`)  
-   Builds a normalized face profile from your 5–10 reference photos in `ref_faces/`.
+1. **Check for new KidsNote photos & videos** (`kidsnote_client.py`)  
+   Signs in with your KidsNote credentials (or a browser cookie via `KIDSNOTE_COOKIE` for social login accounts) and looks for new album and daily report photos and videos.
+   - Since **daily reports** are sent 1:1 for your child, attached photos and videos are uploaded directly without face filtering (`REPORT_SKIP_FACE_MATCH=true`).
+2. **Spot your child in albums** (`face_matcher.py`)  
+   Builds a normalized face profile from your 5–10 reference photos in `ref_faces/`. Album videos are also sampled across frames, and original `.mp4` files are uploaded whenever your child appears (`INCLUDE_VIDEOS=true`).
    - Score `>= 0.65`: Confirmed as your child and queued for Google Photos.
    - Score `< 0.55`: Skipped right away.
    - Score `0.55 ~ 0.65` (borderline): Saved to `review/` by default, or — if you added a `GEMINI_API_KEY` — double-checked by Gemini using hair, side profile, and context.
