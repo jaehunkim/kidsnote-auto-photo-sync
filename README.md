@@ -132,3 +132,9 @@ Register-ScheduledTask -TaskName 'KidsNoteAutoSync' -Action $action -Trigger $tr
 - **선택 사항**: `GEMINI_API_KEY` (없어도 1차 로컬 인식만으로 정상 동작하며, 애매한 사진은 `review/`에 모아둡니다)
 - **권장 확인 순서**: `bash scripts/setup_linux.sh` → `--list-children` → `--dry-run` → `main.py` → 스케줄러 등록
 - **개인정보 주의**: `.env`, `ref_faces/`, `neg_faces/`, `review/`, `data/`, `output/`은 `.gitignore`로 막아두었으니 절대 Git에 올리지 마세요.
+
+---
+
+## 라이선스
+
+[MIT + No Capture License (MITNC-1.1)](LICENSE) (`LicenseRef-MITNC-1.1`, 원문: [the-shop/mitnc](https://github.com/the-shop/mitnc))

@@ -132,3 +132,9 @@ If you'd rather have an AI coding agent set this up for you, here's all it needs
 - **Optional**: `GEMINI_API_KEY` (everything works fine locally without it; borderline photos simply go to `review/`).
 - **Suggested order**: `bash scripts/setup_linux.sh` → `--list-children` → `--dry-run` → `main.py` → schedule setup.
 - **Privacy**: `.env`, `ref_faces/`, `neg_faces/`, `review/`, `data/`, and `output/` are all gitignored — never commit personal photos or credentials.
+
+---
+
+## License
+
+[MIT + No Capture License (MITNC-1.1)](LICENSE) (`LicenseRef-MITNC-1.1`, upstream: [the-shop/mitnc](https://github.com/the-shop/mitnc))
