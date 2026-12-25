@@ -91,6 +91,11 @@ Open the `.env` file created during setup:
    ```
    *(On macOS / Linux, run `.venv/bin/python main.py --auth-gphotos`; on a remote server, connect via `ssh -L 8080:localhost:8080 user@host` first.)*
 
+> [!TIP]
+> **Show newest photos at the top of your Google Photos album**  
+> Google Photos sorts newly created albums **oldest first** by default.  
+> After your first sync, open the album in Google Photos and click **`⋮` (More) → `Edit album` → Sort icon (`⇅`) → `Newest first`** and save (`✓`) once — every new photo synced each evening will then appear right at the top!
+
 ---
 
 ## Handy Commands
