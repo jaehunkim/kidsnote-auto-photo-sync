@@ -41,6 +41,7 @@ Scrolling through dozens of daycare photos on KidsNote every evening just to sav
    - Score `0.55 ~ 0.65` (borderline): Saved to `review/` by default, or — if you added a `GEMINI_API_KEY` — double-checked by Gemini using hair, side profile, and context.
 3. **Save to Google Photos** (`google_photos.py`)  
    Uploads matched photos in batches of up to 50 into your chosen Google Photos album. If a network hiccup happens, any pending photos are retried automatically on the next run.
+   - To prevent local disk growth, already-uploaded local files are automatically cleaned up after **14 days** by default (`LOCAL_RETENTION_DAYS=14`, and 30 days for `review/`).
 
 ---
 

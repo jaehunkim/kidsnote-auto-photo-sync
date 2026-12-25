@@ -40,6 +40,8 @@ class Config:
     gphotos_token_path: Path
     gphotos_album_title: str
     gphotos_delete_local_after_upload: bool
+    local_retention_days: int
+    review_retention_days: int
     gemini_api_key: str
     gemini_model: str
     gemini_max_refs: int
@@ -111,6 +113,8 @@ def load_config(env_path: str | Path | None = None) -> Config:
         gphotos_delete_local_after_upload=_as_bool(
             os.getenv("GPHOTOS_DELETE_LOCAL_AFTER_UPLOAD"), default=False
         ),
+        local_retention_days=int(os.getenv("LOCAL_RETENTION_DAYS", "14")),
+        review_retention_days=int(os.getenv("REVIEW_RETENTION_DAYS", "30")),
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash").strip()
         or "gemini-3.5-flash",

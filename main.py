@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from config import Config, load_config
@@ -225,6 +226,65 @@ def _upload_pending_to_gphotos(cfg: Config, db: StateDB) -> int:
                 logger.warning("로컬 파일 삭제 실패 (%s): %s", path.name, exc)
 
     return len(uploaded)
+
+
+def _cleanup_old_local_files(cfg: Config, db: StateDB) -> None:
+    """보관 기간(rolling retention)이 지난 로컬 파일을 정리합니다.
+
+    - output_dir: Google Photos 업로드가 완료된 파일만 대상 (미업로드 파일 보호)
+    - review_dir: 지정 일수 이상 지난 보류 파일 정리
+    """
+    now = time.time()
+
+    if cfg.local_retention_days >= 0 and cfg.output_dir.exists():
+        cutoff = now - cfg.local_retention_days * 86400
+        # 업로드 완료된 경로 목록 조회
+        cur = db.conn.execute(
+            """
+            SELECT saved_path FROM processed_images
+            WHERE saved_path != ''
+              AND gphotos_media_id IS NOT NULL
+              AND gphotos_media_id != ''
+            """
+        )
+        uploaded_paths = {Path(row[0]).resolve() for row in cur.fetchall() if row[0]}
+        removed = 0
+        for p in cfg.output_dir.iterdir():
+            if not p.is_file():
+                continue
+            if p.resolve() not in uploaded_paths:
+                continue
+            try:
+                if p.stat().st_mtime < cutoff:
+                    p.unlink(missing_ok=True)
+                    removed += 1
+            except OSError:
+                pass
+        if removed:
+            logger.info(
+                "로컬 롤링 정리 완료: 업로드 완료된 %d일 경과 파일 %d개 삭제",
+                cfg.local_retention_days,
+                removed,
+            )
+
+    if cfg.review_retention_days >= 0 and cfg.review_dir.exists():
+        cutoff = now - cfg.review_retention_days * 86400
+        removed_rev = 0
+        for p in cfg.review_dir.iterdir():
+            if not p.is_file():
+                continue
+            try:
+                if p.stat().st_mtime < cutoff:
+                    p.unlink(missing_ok=True)
+                    removed_rev += 1
+            except OSError:
+                pass
+        if removed_rev:
+            logger.info(
+                "검토 폴더 롤링 정리 완료: %d일 경과 파일 %d개 삭제",
+                cfg.review_retention_days,
+                removed_rev,
+            )
 
 
 def run_sync(
@@ -470,6 +530,9 @@ def run_sync(
 
         if not dry_run and cfg.enable_media_scan and saved_paths:
             _termux_media_scan(saved_paths)
+
+        if not dry_run:
+            _cleanup_old_local_files(cfg, db)
 
         summary = (
             f"매칭 저장: {counts['matched']}장, "
